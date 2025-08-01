@@ -10,15 +10,34 @@ import Cookies from "js-cookie";
 import axios from "axios";
 import { BaseUrl } from "@/app/components/Baseurl";
 import toast from "react-hot-toast";
+import { CallApi } from "@/app/lib/utilits";
+import { ApiResponse, Product } from "@/app/lib/type";
 
 export default function Paymen() {
       const [pay, setpay] = useState<Record<string, any>>({});
+      const [productDetails, setProductDetails] = useState<Product | null>(null);
       const params = useParams();
   const searchParams = useSearchParams();
   const token = Cookies.get("token");
   const orderId = searchParams.get("orderId");
   const quantity = searchParams.get("quantity");
+  const productName = searchParams.get("productName");
+  const productId = params.id;
 
+  useEffect(() => {
+    const getProductDetails = async () => {
+      try {
+        if (productId) {
+          const url = `${BaseUrl}products/${productId}`;
+          const res: ApiResponse<Product> = await CallApi("get", url);
+          setProductDetails(res.data);
+        }
+      } catch (error) {
+        console.error("Error fetching product details:", error);
+      }
+    };
+    getProductDetails();
+  }, [productId]);
 
     const fields: FieldForm[] = [
       {
@@ -89,7 +108,7 @@ export default function Paymen() {
       customerId: token, 
     };
 
-    console.log("📦 Payload:", payload);
+    
 
     const res = await axios.post(`${BaseUrl}payment/pay`, payload, {
       headers: {
@@ -108,9 +127,40 @@ export default function Paymen() {
   return (
     <Container>
         <section className="pb-20 md:pb-20">
-
         <SmartNavbar/>
         </section>
+        
+        {/* Product Details Section */}
+        {productDetails && (
+          <section className="product-summary p-6 max-w-md mx-auto bg-gradient-to-r from-purple-50 to-blue-50 rounded-2xl shadow-lg space-y-4 text-black border border-purple-200 mb-6">
+            <h2 className="text-2xl font-bold text-center text-purple-800"> تفاصيل المنتج</h2>
+            
+            <div className="space-y-3">
+              <div className="flex justify-between items-center">
+                <span className="font-semibold text-gray-600">اسم المنتج:</span>
+                <span className="text-gray-800">{productDetails.title}</span>
+              </div>
+              
+              <div className="flex justify-between items-center">
+                <span className="font-semibold text-gray-600">السعر الواحد:</span>
+                <span className="text-green-700 font-bold">{productDetails.price} ريال</span>
+              </div>
+              
+              <div className="flex justify-between items-center">
+                <span className="font-semibold text-gray-600">الكمية:</span>
+                <span className="text-gray-800">{Math.round(Number(quantity) / productDetails.price)}</span>
+              </div>
+              
+              <div className="border-t border-purple-200 pt-3">
+                <div className="flex justify-between items-center">
+                  <span className="font-bold text-lg text-gray-700">المبلغ الإجمالي:</span>
+                  <span className="text-xl font-bold text-green-700">{quantity} ريال</span>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+        
       <section className="payment p-6 max-w-md mx-auto bg-white rounded-2xl shadow-md space-y-6 text-black border-[1px] border-purple-300 ">
         <h2 className="text-2xl font-semibold text-center ">معلومات الدفع</h2>
 

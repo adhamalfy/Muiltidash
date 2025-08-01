@@ -4,7 +4,7 @@ import Container from "@/app/components/Container";
 import SmartNavbar from "@/app/components/ui/Navbar";
 import { fetchData } from "@/app/lib/methodes";
 import { ApiResponse, CreateOrder, Product } from "@/app/lib/type";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Navigation, Pagination } from 'swiper/modules';
@@ -19,6 +19,7 @@ import toast from 'react-hot-toast';
 
 export default function ProductDetailsPage() {
   const pathname = usePathname();
+  const router = useRouter();
   const productid = pathname.split("/").pop();
   const url = `${BaseUrl}products/${productid}`;
   const takeorder = `${BaseUrl}orders/`;
@@ -64,20 +65,41 @@ export default function ProductDetailsPage() {
 
   const handleSubmit = async () => {
     try {
-      if (order.quantity >= 1) {
-        order.totalPrice = order.quantity * details.price;
+      if (!token) {
+        toast.error('يرجى تسجيل الدخول أولاً');
+        return;
       }
-      const res: ApiResponse<CreateOrder> = await CallApi(
-        'post',
-        takeorder,
-        order,
-        token ? { Authorization: `Bearer ${token}` } : undefined
-      );
-      console.log(res, order);
-      toast.success('تم اضافه المنتج الى السله');
+
+      if (order.quantity >= 1) {
+        const totalPrice = order.quantity * details.price;
+        
+        // إنشاء الطلب أولاً
+        const orderData = {
+          ...order,
+          totalPrice: totalPrice
+        };
+        
+        const res: ApiResponse<CreateOrder> = await CallApi(
+          'post',
+          takeorder,
+          orderData,
+          token ? { Authorization: `Bearer ${token}` } : undefined
+        );
+        
+        console.log(res, orderData);
+        
+        // استخدام معرف الطلب من الاستجابة أو معرف المنتج كبديل
+        const orderIdFromResponse = (res.data as any)?._id || `order_${productid}_${Date.now()}`;
+        
+        // التوجه إلى صفحة الدفع مع تمرير معرف الطلب والكمية والسعر الإجمالي
+        const paymentUrl = `/payment/${productid}?orderId=${orderIdFromResponse}&quantity=${totalPrice}&productName=${encodeURIComponent(details.title)}`;
+        router.push(paymentUrl);
+        
+        toast.success('تم إنشاء الطلب، الانتقال إلى صفحة الدفع...');
+      }
     } catch (error) {
       console.log(error);
-      toast.error('خطأ يرجى اعاده المحاوله ');
+      toast.error('خطأ في إنشاء الطلب، يرجى إعادة المحاولة');
     }
   };
 
@@ -206,7 +228,7 @@ export default function ProductDetailsPage() {
                 onClick={handleSubmit}
                 className="w-full bg-gradient-to-r from-[#0f172a] via-[#1e293b] to-[#334155] hover:opacity-95 text-white font-bold py-3 rounded-xl shadow-md transition duration-200 flex items-center justify-center gap-2"
               >
-                🛒 أضف إلى السلة الآن
+                 اشتري الآن
               </button>
             </div>
           </div>
